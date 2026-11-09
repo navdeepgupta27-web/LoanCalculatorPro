@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { isResponse, requireAdminApi } from "@/lib/auth";
+import { AUTHOR } from "@/lib/site";
 import { one, run } from "@/lib/db";
 import { autoExcerpt } from "@/lib/markdown";
 import { slugify } from "@/lib/utils";
@@ -21,6 +22,7 @@ const PostSchema = z.object({
   seoTitle: z.string().trim().max(200).optional(),
   seoDescription: z.string().trim().max(400).optional(),
   keywords: z.string().trim().max(500).optional(),
+  experience: z.string().trim().max(20_000).optional(),
 });
 
 /** Appends -2, -3 … until the slug is free. */
@@ -61,8 +63,8 @@ export async function POST(request: Request) {
     const result = await run(
       `INSERT INTO posts
          (slug, title, excerpt, content, cover_variant, tags, author, status,
-          seo_title, seo_description, keywords, published_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          seo_title, seo_description, keywords, experience, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         slug,
         d.title,
@@ -70,11 +72,12 @@ export async function POST(request: Request) {
         d.content,
         d.coverVariant,
         d.tags || null,
-        d.author || "Loan Calculator Pro",
+        d.author || AUTHOR.name,
         d.status,
         d.seoTitle || null,
         d.seoDescription || null,
         d.keywords || null,
+        d.experience || null,
         d.status === "published" ? new Date().toISOString() : null,
       ],
     );
@@ -123,7 +126,7 @@ export async function PATCH(request: Request) {
       `UPDATE posts SET
          slug = ?, title = ?, excerpt = ?, content = ?, cover_variant = ?, tags = ?,
          author = ?, status = ?, seo_title = ?, seo_description = ?, keywords = ?,
-         published_at = ?, updated_at = datetime('now')
+         experience = ?, published_at = ?, updated_at = datetime('now')
        WHERE id = ?`,
       [
         slug,
@@ -132,11 +135,12 @@ export async function PATCH(request: Request) {
         d.content,
         d.coverVariant,
         d.tags || null,
-        d.author || "Loan Calculator Pro",
+        d.author || AUTHOR.name,
         d.status,
         d.seoTitle || null,
         d.seoDescription || null,
         d.keywords || null,
+        d.experience || null,
         publishedAt,
         d.id,
       ],

@@ -55,6 +55,8 @@ export interface Post {
   seo_title: string | null;
   seo_description: string | null;
   keywords: string | null;
+  /** The author's own first-hand section. Null or blank renders nothing. */
+  experience: string | null;
   views: number;
   published_at: string | null;
   created_at: string;
