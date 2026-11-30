@@ -1,7 +1,6 @@
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Inter, Sora } from "next/font/google";
-import Script from "next/script";
 import type { ReactNode } from "react";
 
 import "./globals.css";
@@ -120,6 +119,26 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <link rel="preconnect" href="https://pagead2.googlesyndication.com" />
         <link rel="dns-prefetch" href="https://googleads.g.doubleclick.net" />
+
+        {/*
+          Google AdSense, exactly as Google's own snippet: a plain async script
+          in the head, in the server HTML.
+
+          This used to go through next/script with afterInteractive, which
+          injects the tag from the client after hydration — so the HTML a
+          crawler downloads contained no AdSense script tag at all, and
+          adsbygoogle.js logged a warning about the data-nscript attribute
+          next/script adds. Async means it still never blocks first paint.
+
+          The meta tag is Google's documented site-association tag for
+          AdSense, readable without running any JavaScript.
+        */}
+        <meta name="google-adsense-account" content={SITE.adsenseClient} />
+        <script
+          async
+          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${SITE.adsenseClient}`}
+          crossOrigin="anonymous"
+        />
       </head>
       <body className="min-h-dvh antialiased">
         <ToastProvider>{children}</ToastProvider>
@@ -139,18 +158,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 
         <JsonLd data={[organizationSchema(), websiteSchema(), personSchema()]} />
 
-        {/*
-          Google AdSense — the publisher id carried over from the original page.
-          Loaded once for the whole site with afterInteractive so it never
-          blocks first paint; individual units are rendered by <AdSlot />.
-        */}
-        <Script
-          id="adsbygoogle-init"
-          async
-          strategy="afterInteractive"
-          crossOrigin="anonymous"
-          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${SITE.adsenseClient}`}
-        />
+        {/* The AdSense loader is in <head> above; units are rendered by <AdSlot />. */}
       </body>
     </html>
   );
