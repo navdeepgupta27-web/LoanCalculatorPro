@@ -52,6 +52,8 @@ export const SCHEMA_STATEMENTS: string[] = [
      seo_title       TEXT,
      seo_description TEXT,
      keywords        TEXT,
+     /* The author's own first-hand section, rendered only when non-empty. */
+     experience      TEXT,
      views           INTEGER NOT NULL DEFAULT 0,
      published_at    TEXT,
      created_at      TEXT    NOT NULL DEFAULT (datetime('now')),
@@ -145,4 +147,8 @@ export const COLUMN_ADDITIONS: string[] = [
   // Guides are written for one market — the existing ones quote rupee figures
   // in their titles — so the homepage strip can show only the relevant set.
   `ALTER TABLE posts ADD COLUMN country TEXT NOT NULL DEFAULT 'in'`,
+  // The author's own section of a guide: what they saw building these systems.
+  // Nullable on purpose — a guide with nothing here renders no section at all,
+  // so there is never a placeholder on a live page.
+  `ALTER TABLE posts ADD COLUMN experience TEXT`,
 ];

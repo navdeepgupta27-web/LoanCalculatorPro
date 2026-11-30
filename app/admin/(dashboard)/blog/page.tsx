@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageHeading, StatTile } from "@/components/admin/widgets";
 import { ButtonLink } from "@/components/ui/button";
 import { formatDate, formatNumber, timeAgo } from "@/lib/format";
+import { isPriorityGuide } from "@/lib/experience-prompts";
 import { getAllPosts } from "@/lib/queries";
 import { parseTags } from "@/lib/types";
 import { cn, readingTime } from "@/lib/utils";
@@ -13,6 +14,9 @@ export default async function AdminBlogPage() {
   const published = posts.filter((p) => p.status === "published");
   const drafts = posts.filter((p) => p.status === "draft");
   const totalViews = posts.reduce((sum, p) => sum + p.views, 0);
+
+  const priority = published.filter((p) => isPriorityGuide(p.slug));
+  const needsExperience = priority.filter((p) => !p.experience?.trim());
 
   return (
     <>
@@ -27,6 +31,20 @@ export default async function AdminBlogPage() {
         <StatTile label="Drafts" value={formatNumber(drafts.length)} tone="amber" icon="✏️" />
         <StatTile label="Total reads" value={formatNumber(totalViews)} tone="brand" icon="👁️" />
       </div>
+
+      {priority.length > 0 && (
+        <div className="mb-5 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
+          <p className="text-sm font-semibold text-[var(--text)]">
+            Your own section: {priority.length - needsExperience.length} of {priority.length}{" "}
+            guides done
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+            The guides read as generic because they were drafted from calculations. A section in
+            your own words — what you saw building these systems — is the part that cannot be
+            copied. Open a guide marked below; its editor lists questions worth answering.
+          </p>
+        </div>
+      )}
 
       {posts.length === 0 ? (
         <div className="card px-6 py-16 text-center">
@@ -72,6 +90,16 @@ export default async function AdminBlogPage() {
                           <span className="font-mono">/blog/{p.slug}</span>
                           <span>·</span>
                           <span>{readingTime(p.content)} min</span>
+                          {isPriorityGuide(p.slug) &&
+                            (p.experience?.trim() ? (
+                              <span className="rounded bg-accent-100 px-1.5 py-0.5 font-semibold text-accent-700 dark:bg-accent-900 dark:text-accent-300">
+                                your section ✓
+                              </span>
+                            ) : (
+                              <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                                needs your section
+                              </span>
+                            ))}
                           {tags.slice(0, 2).map((t) => (
                             <span key={t} className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5">
                               {t}

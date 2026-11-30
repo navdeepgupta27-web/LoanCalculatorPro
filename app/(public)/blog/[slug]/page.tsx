@@ -50,9 +50,15 @@ export default async function BlogPostPage({ params }: Props) {
   const post = await getPostBySlug(slug).catch(() => null);
   if (!post) notFound();
 
-  const [{ html, headings }, related] = await Promise.all([
+  // The author's own section is rendered only when something has actually been
+  // written. A blank or whitespace-only value yields no section at all — there
+  // is deliberately no placeholder state for a reader to ever see.
+  const experienceText = post.experience?.trim() ?? "";
+
+  const [{ html, headings }, related, experienceHtml] = await Promise.all([
     renderMarkdown(post.content),
     getRelatedPosts(slug, 3).catch(() => []),
+    experienceText ? renderMarkdown(experienceText).then((r) => r.html) : Promise.resolve(""),
   ]);
 
   const tags = parseTags(post.tags);
@@ -174,6 +180,25 @@ export default async function BlogPostPage({ params }: Props) {
 
           {/* Sanitised in renderMarkdown() — see lib/markdown.ts. */}
           <div className="prose-lcp" dangerouslySetInnerHTML={{ __html: html }} />
+
+          {experienceHtml && (
+            <aside
+              aria-label={`From working on these systems, by ${AUTHOR.name}`}
+              className="mt-10 rounded-[var(--radius-card)] border border-brand-200 bg-brand-50/60 p-6 dark:border-brand-800 dark:bg-brand-950/30"
+            >
+              <p className="text-[0.7rem] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">
+                From working on these systems
+              </p>
+              {/* Same sanitiser as the body — see lib/markdown.ts. */}
+              <div
+                className="prose-lcp mt-3"
+                dangerouslySetInnerHTML={{ __html: experienceHtml }}
+              />
+              <p className="mt-4 text-xs text-[var(--text-muted)]">
+                — {AUTHOR.name}, {AUTHOR.role.toLowerCase()}
+              </p>
+            </aside>
+          )}
 
           <AdInArticle className="mt-10" />
 

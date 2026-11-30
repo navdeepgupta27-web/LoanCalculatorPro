@@ -71,29 +71,55 @@ function build(): { client: Client; ready: Promise<void> } {
     // already exists, so a column added in a later release only arrives via
     // ALTER — and an index over that column has to come after the ALTER, not
     // before it. Tables, then columns, then indexes.
+    //
+    // Each phase is a single batch, which is a single network round trip.
+    // This used to run all 25 statements one at a time, and every cold
+    // serverless start waited for them before it could render anything. With
+    // the functions in Washington and the database in Asia that was roughly
+    // five seconds per cold start — measured, alongside page responses of 8
+    // and 20 seconds — and on a site this quiet nearly every visit from a
+    // crawler is a cold one.
     const isIndex = (s: string) => /^\s*CREATE\s+(UNIQUE\s+)?INDEX/i.test(s);
 
-    for (const stmt of SCHEMA_STATEMENTS.filter((s) => !isIndex(s))) {
-      await client.execute(stmt);
+    await client.batch(SCHEMA_STATEMENTS.filter((s) => !isIndex(s)), "write");
+
+    // SQLite has no ADD COLUMN IF NOT EXISTS. Rather than attempt every ALTER
+    // and swallow "duplicate column" each time, read the existing columns in
+    // one batch and only alter what is genuinely missing — normally nothing.
+    const additions = COLUMN_ADDITIONS.map((sql) => {
+      const m = sql.match(/ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+(\w+)/i);
+      return { sql, table: m?.[1], column: m?.[2] };
+    });
+    const tables = [
+      ...new Set(additions.map((a) => a.table).filter((t): t is string => Boolean(t))),
+    ];
+    const present = new Set<string>();
+    if (tables.length > 0) {
+      const infos = await client.batch(
+        tables.map((t) => `PRAGMA table_info(${t})`),
+        "read",
+      );
+      infos.forEach((rs, i) => {
+        for (const row of rs.rows) present.add(`${tables[i]}.${String(row.name)}`);
+      });
     }
 
-    // SQLite has no ADD COLUMN IF NOT EXISTS, so "duplicate column name" is the
-    // expected outcome on every start after the first and is swallowed.
-    // Anything else is a real problem and is surfaced.
-    for (const stmt of COLUMN_ADDITIONS) {
+    for (const a of additions) {
+      // An addition this parser does not recognise is still attempted, so a
+      // differently phrased statement can never be silently skipped.
+      if (a.table && a.column && present.has(`${a.table}.${a.column}`)) continue;
       try {
-        await client.execute(stmt);
+        await client.execute(a.sql);
       } catch (error) {
         const message = String((error as Error)?.message ?? error).toLowerCase();
         if (!message.includes("duplicate column")) {
-          console.error("[db] column addition failed:", stmt, error);
+          console.error("[db] column addition failed:", a.sql, error);
         }
       }
     }
 
-    for (const stmt of SCHEMA_STATEMENTS.filter(isIndex)) {
-      await client.execute(stmt);
-    }
+    const indexes = SCHEMA_STATEMENTS.filter(isIndex);
+    if (indexes.length > 0) await client.batch(indexes, "write");
   })();
 
   return { client, ready };

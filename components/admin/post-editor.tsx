@@ -6,6 +6,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
+import { EXPERIENCE_TARGET_WORDS, experiencePromptFor } from "@/lib/experience-prompts";
+import { AUTHOR } from "@/lib/site";
 import type { CoverVariant, Post } from "@/lib/types";
 import { cn, slugify } from "@/lib/utils";
 
@@ -51,11 +53,15 @@ export function PostEditor({ post }: { post?: Post }) {
   const [content, setContent] = useState(post?.content ?? STARTER);
   const [coverVariant, setCoverVariant] = useState<CoverVariant>(post?.cover_variant ?? "indigo");
   const [tags, setTags] = useState(post?.tags ?? "");
-  const [author, setAuthor] = useState(post?.author ?? "Loan Calculator Pro");
+  const [author, setAuthor] = useState(post?.author ?? AUTHOR.name);
   const [status, setStatus] = useState<"draft" | "published">(post?.status ?? "draft");
   const [seoTitle, setSeoTitle] = useState(post?.seo_title ?? "");
   const [seoDescription, setSeoDescription] = useState(post?.seo_description ?? "");
   const [keywords, setKeywords] = useState(post?.keywords ?? "");
+  const [experience, setExperience] = useState(post?.experience ?? "");
+
+  const experienceWords = experience.trim().split(/\s+/).filter(Boolean).length;
+  const prompt = experiencePromptFor(post?.slug ?? slug);
 
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -94,6 +100,7 @@ export function PostEditor({ post }: { post?: Post }) {
           seoTitle,
           seoDescription,
           keywords,
+          experience,
         }),
       });
       const json = await res.json();
@@ -220,6 +227,69 @@ export function PostEditor({ post }: { post?: Post }) {
             links and feed the table of contents automatically. Output is sanitised before it
             renders.
           </p>
+        </div>
+
+        {/*
+          The author's own section. Appears on the live guide only once it has
+          text in it — there is never a placeholder on a public page — and the
+          prompts below are shown here and nowhere else.
+        */}
+        <div className="card p-5">
+          <div className="mb-1 flex items-center justify-between">
+            <label
+              htmlFor="experience"
+              className="text-[0.78rem] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+            >
+              From working on these systems — Markdown, optional
+            </label>
+            <span
+              className={cn(
+                "text-xs",
+                experienceWords === 0
+                  ? "text-[var(--text-muted)]"
+                  : experienceWords < EXPERIENCE_TARGET_WORDS
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-accent-600 dark:text-accent-400",
+              )}
+            >
+              {experienceWords} words
+              {experienceWords > 0 && experienceWords < EXPERIENCE_TARGET_WORDS
+                ? ` · aim for ${EXPERIENCE_TARGET_WORDS}+ of specifics`
+                : ""}
+            </span>
+          </div>
+
+          <p className="mb-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+            Shown on the live guide as a separate section under your name, only once you have
+            written something here. This is the part nobody else can supply.{" "}
+            <strong className="text-[var(--text)]">Write only what you saw or did yourself.</strong>{" "}
+            Skip a question that does not apply to you, keep to general observations rather than
+            anything confidential from an employer or client, and do not describe yourself as a
+            lender, underwriter or adviser — the site says you are an engineer, and this should
+            agree with it.
+          </p>
+
+          {prompt && (
+            <div className="mb-3 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+              <p className="text-[0.7rem] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Questions worth answering for this guide
+              </p>
+              <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+                {prompt.questions.map((q) => (
+                  <li key={q}>{q}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <Textarea
+            id="experience"
+            value={experience}
+            onChange={(e) => setExperience(e.target.value)}
+            className="min-h-[14rem] text-[0.875rem] leading-relaxed"
+            placeholder="In your own words: what does this look like from the inside? A specific case, a number you remember, something that surprised you."
+            spellCheck
+          />
         </div>
       </div>
 
